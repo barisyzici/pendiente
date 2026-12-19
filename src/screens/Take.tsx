@@ -6,6 +6,7 @@ import {
   type City, type Config, type Dish, type Rates, type Shop,
 } from "../../shared/askida.ts";
 import { useLive } from "../api.ts";
+import { t, tData } from "../i18n.ts";
 import { CheckIcon, Rail } from "../art.tsx";
 import { createWallet, findWallet, invoke, savedAddress } from "../wallet.ts";
 
@@ -69,21 +70,21 @@ function Join({ config, onDone }: { config: Config; onDone: () => void }) {
   return (
     <section className="hero"><div className="wrap split">
       <div>
-        <h1>Biri senin için askıya bir öğün bıraktı.</h1>
-        <p className="lead">Davet kodunu bir kez gir. Sonra her gün, seçtiğin dükkândan seçtiğin öğünü al.</p>
+        <h1>{t("Biri senin için askıya bir öğün bıraktı.")}</h1>
+        <p className="lead">{t("Davet kodunu bir kez gir. Sonra her gün, seçtiğin dükkândan seçtiğin öğünü al.")}</p>
         <Rail count={4} />
       </div>
       <div className="card">
       <form onSubmit={submit}>
-        <label htmlFor="code">Davet kodu</label>
+        <label htmlFor="code">{t("Davet kodu")}</label>
         <input id="code" className="code" value={code} onChange={(e) => setCode(e.target.value)}
           placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy || !normalizeCode(code)}>{busy ? "Bekleniyor…" : "Kayıt ol"}</button>
+        {error && <p className="error" role="alert">{tData(error)}</p>}
+        <button className="primary" disabled={busy || !normalizeCode(code)}>{t(busy ? "Bekleniyor…" : "Kayıt ol")}</button>
       </form>
-      <p>Şifre yok. Telefonun parmak izi, Face ID veya ekran kilidini birkaç kez sorar.</p>
-      <p><button className="link" disabled={busy} onClick={comeBack}>Daha önce kayıt oldum</button></p>
-      <p className="quiet">Adını ya da telefonunu sormuyoruz. Kodu sana derneğin veya kulübün verir.</p>
+      <p>{t("Şifre yok. Telefonun parmak izi, Face ID veya ekran kilidini birkaç kez sorar.")}</p>
+      <p><button className="link" disabled={busy} onClick={comeBack}>{t("Daha önce kayıt oldum")}</button></p>
+      <p className="quiet">{t("Adını ya da telefonunu sormuyoruz. Kodu sana derneğin veya kulübün verir.")}</p>
       </div>
     </div></section>
   );
@@ -95,6 +96,7 @@ function Shops({ config, rates, onTicket }: Props & { onTicket: (t: Ticket) => v
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const perUsd = rates.perUsd[CITIES[city].currency];
+  const cityName = tData(CITIES[city].label);
   const shops = config.shops.filter((s) => s.city === city);
 
   const live = useLive(async () => {
@@ -127,21 +129,21 @@ function Shops({ config, rates, onTicket }: Props & { onTicket: (t: Ticket) => v
   return (
     <>
       <section className="hero"><div className="wrap">
-      <div className="cities" role="group" aria-label="Şehir">
+      <div className="cities" role="group" aria-label={t("Şehir")}>
         {(Object.keys(CITIES) as City[]).map((c) => (
           <button key={c} aria-pressed={c === city} disabled={busy}
-            onClick={() => { setCity(c); setChoice(null); setError(""); }}>{CITIES[c].label}</button>
+            onClick={() => { setCity(c); setChoice(null); setError(""); }}>{tData(CITIES[c].label)}</button>
         ))}
       </div>
       <h1>
         {live.data === null
-          ? live.failed ? "Askıya şu an bakılamıyor." : "Askıya bakılıyor…"
-          : meals ? `${CITIES[city].label} askısında yaklaşık ${meals} öğün var.`
-          : live.data.pool > 0n ? `${CITIES[city].label} askısında az para kaldı.`
-          : `${CITIES[city].label} askısı şu an boş.`}
+          ? t(live.failed ? "Askıya şu an bakılamıyor." : "Askıya bakılıyor…")
+          : meals ? t("{city} askısında yaklaşık {n} öğün var.", { city: cityName, n: meals })
+          : live.data.pool > 0n ? t("{city} askısında az para kaldı.", { city: cityName })
+          : t("{city} askısı şu an boş.", { city: cityName })}
       </h1>
       {live.data && !live.data.canEat && (
-        <p className="notice">Bugünkü öğününü aldın. Yarın yine bekleriz.</p>
+        <p className="notice">{t("Bugünkü öğününü aldın. Yarın yine bekleriz.")}</p>
       )}
       </div></section>
       <div className="wrap body two lift">
@@ -155,18 +157,18 @@ function Shops({ config, rates, onTicket }: Props & { onTicket: (t: Ticket) => v
             return (
               <button key={dish.name} className="dish" aria-pressed={chosen} disabled={!ok || busy}
                 onClick={() => setChoice({ shop, dish })}>
-                <span>{dish.name}</span>{chosen && <CheckIcon />}<span className="price">{money(dish.price, city)}</span>
+                <span>{tData(dish.name)}</span>{chosen && <CheckIcon />}<span className="price">{money(dish.price, city)}</span>
               </button>
             );
           })}
         </section>
       ))}
       </div>
-      {error && <div className="wrap"><p className="error" role="alert">{error}</p></div>}
+      {error && <div className="wrap"><p className="error" role="alert">{tData(error)}</p></div>}
       {choice && (
         <div className="bar"><div className="wrap">
-          <p><strong>{choice.dish.name}</strong><br />{choice.shop.name}</p>
-          <button className="primary" onClick={take} disabled={busy}>{busy ? "Ayrılıyor…" : "Askıdan al"}</button>
+          <p><strong>{tData(choice.dish.name)}</strong><br />{choice.shop.name}</p>
+          <button className="primary" onClick={take} disabled={busy}>{t(busy ? "Ayrılıyor…" : "Askıdan al")}</button>
         </div></div>
       )}
     </>
@@ -189,9 +191,9 @@ function TicketView({ config, ticket, onClose }: { config: Config; ticket: Ticke
   if (voucher?.status === "Redeemed")
     return (
       <section className="hero"><div className="wrap center">
-        <h1>Afiyet olsun!</h1>
-        <p className="lead">{shop.name} parasını aldı. Yarın yeni bir öğün seçebilirsin.</p>
-        <button className="primary" onClick={onClose}>Dükkânlara dön</button>
+        <h1>{t("Afiyet olsun!")}</h1>
+        <p className="lead">{t("{shop} parasını aldı. Yarın yeni bir öğün seçebilirsin.", { shop: shop.name })}</p>
+        <button className="primary" onClick={onClose}>{t("Dükkânlara dön")}</button>
       </div></section>
     );
 
@@ -199,30 +201,30 @@ function TicketView({ config, ticket, onClose }: { config: Config; ticket: Ticke
   if (voucher && (voucher.status === "Released" || left === 0))
     return (
       <section className="hero"><div className="wrap center">
-        <h1>Bu kodun süresi doldu.</h1>
-        <p className="lead">Öğünün parası askıya dönüyor, hakkın duruyor. Yeniden seçebilirsin.</p>
-        <button className="primary" onClick={onClose}>Yeniden seç</button>
+        <h1>{t("Bu kodun süresi doldu.")}</h1>
+        <p className="lead">{t("Öğünün parası askıya dönüyor, hakkın duruyor. Yeniden seçebilirsin.")}</p>
+        <button className="primary" onClick={onClose}>{t("Yeniden seç")}</button>
       </div></section>
     );
 
   return (
     <section className="hero"><div className="wrap center">
-      <h1>Bu kodu kasada göster.</h1>
+      <h1>{t("Bu kodu kasada göster.")}</h1>
       <div className="card ticket">
         <h2>{shop.name}</h2>
-        <div className="qr" role="img" aria-label="Kasada okutulacak QR kodu" dangerouslySetInnerHTML={{ __html: qr }} />
+        <div className="qr" role="img" aria-label={t("Kasada okutulacak QR kodu")} dangerouslySetInnerHTML={{ __html: qr }} />
         <div className="stub">
-        <p className="dish-line"><span>{ticket.dish.name}</span><span className="price">{money(ticket.dish.price, shop.city)}</span></p>
+        <p className="dish-line"><span>{tData(ticket.dish.name)}</span><span className="price">{money(ticket.dish.price, shop.city)}</span></p>
         <p className="timer">
           {left !== null
-            ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} içinde kullan`
-            : failed ? "Süre şu an okunamıyor, kod yine de geçerli." : "Süre okunuyor…"}
+            ? t("{time} içinde kullan", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` })
+            : t(failed ? "Süre şu an okunamıyor, kod yine de geçerli." : "Süre okunuyor…")}
         </p>
         </div>
       </div>
       <details>
-        <summary>Kamera okumuyor mu?</summary>
-        <p>Bu metni kasadaki kutuya yapıştır:</p>
+        <summary>{t("Kamera okumuyor mu?")}</summary>
+        <p>{t("Bu metni kasadaki kutuya yapıştır:")}</p>
         <code>{qrText(ticket.id, ticket.secret)}</code>
       </details>
     </div></section>

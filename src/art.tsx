@@ -1,5 +1,6 @@
 // Çizimler: askı, menü simgeleri. Hepsi elle yazılmış SVG, dışarıdan görsel yüklenmez.
 import type { ReactNode } from "react";
+import { t } from "./i18n.ts";
 
 const WALL_SHADOW = "#5c0b25";
 
@@ -43,16 +44,16 @@ function Cup() {
 }
 const ITEMS: ReactNode[] = [<Bag />, <Simit />, <Cup />, <Bag stripe />, <Simit />];
 
-/** Beş çengelli askı; `count` kadarı doludur. */
-export function Rail({ count }: { count: number }) {
+/** Askı: `slots` çengelden `count` kadarı doludur. Telefonda en çok beş çengel görünür. */
+export function Rail({ count, slots = 5 }: { count: number; slots?: number }) {
   return (
-    <div className="rail" role="img" aria-label={`Askıda ${count} öğün`}>
-      {ITEMS.map((item, i) => (
+    <div className="rail" role="img" aria-label={t("Askıda {n} öğün", { n: count })}>
+      {Array.from({ length: slots }, (_, i) => (
         <svg key={i} viewBox="0 0 100 180" aria-hidden="true">
           <path d="M0 16h101v8H0z" fill={WALL_SHADOW} />
           <path d="M0 6h101v11H0z" fill="#f7b733" />
           <path d="M0 6h101v3H0z" fill="#ffdc8f" />
-          {i < count && <g className="hung">{item}</g>}
+          {i < count && <g className="hung">{ITEMS[i % ITEMS.length]}</g>}
           <path d="M50 15v20a8 8 0 1 0 14 5" fill="none" stroke="#ffdc8f" strokeWidth="4.5" strokeLinecap="round" />
         </svg>
       ))}

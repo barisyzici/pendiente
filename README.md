@@ -12,11 +12,11 @@ Built for the *Build Your Bridge* hackathon, Payments & Remittances. Everything 
 
 **Try it: https://askida-pendiente.onrender.com** (free hosting; the first visit can take about a minute to wake up)
 
-![The home page: each meal you add hangs on the rail](docs/give.png)
+![The home page, with meals hanging on a rail](docs/home.png)
 
-| Pick a meal | Show the code | Shop's till |
-|---|---|---|
-| ![Shops and dishes priced in lira](docs/take.png) | ![QR code with a countdown](docs/qr.png) | ![Daily total, QR scan and cash in the till](docs/till.png) |
+| Leave a meal | Pick a meal | Show the code | Shop's till |
+|---|---|---|---|
+| ![Choosing a city and the number of meals](docs/give.png) | ![Shops and dishes priced in lira](docs/take.png) | ![QR code with a countdown](docs/qr.png) | ![Daily total, QR scan and cash in the till](docs/till.png) |
 
 ## The problem
 
@@ -31,8 +31,8 @@ Askıda sends the money to the shop and leaves the choice to the person eating.
 1. **Leave.** A donor picks a city, or "wherever it is needed most", and sees the price in pesos or lira. The donation waits in the contract as USDC.
 2. **Pick.** Someone with an invite code from a local association or student club registers once with a passkey. They browse shops and choose a dish.
 3. **Show.** They get a QR code valid for 30 minutes. The money for that meal is set aside at that moment.
-4. **Get paid.** The shop scans the code, and the USDC arrives in the same transaction. The till shows "180 TL alındı" (received), never "USDC".
-5. **Cash out.** At the end of the day, the shop taps **Bankama aktar** ("send to my bank") and an anchor converts the total to lira.
+4. **Get paid.** The shop scans the code, and the USDC arrives in the same transaction. The till shows "180 TL received", never "USDC".
+5. **Cash out.** At the end of the day, the shop taps **Send to my bank** and an anchor converts the total to lira.
 
 The donor then sees how many meals have been picked up in that city since they gave. Anyone who was on the receiving end can leave a meal too, with the same wallet.
 
@@ -120,7 +120,7 @@ npm run dev
 
 `npm run invite` prints an invite code. Open http://localhost:5173. If you added the anchor, start it in a second terminal with `npm run anchor`.
 
-To try it on one computer, leave a meal, register under **Askıdan al** with the code and choose a dish. Then copy the text under "Kamera okumuyor mu?" into **Kasa**, with the same shop selected.
+To try it on one computer, leave a meal, register under **Pick a meal** with the code and choose a dish. Then copy the text under "Camera not reading it?" into **Till**, with the same shop selected. The interface is in English and Turkish; switch at the top right.
 
 ### Put it online
 
@@ -132,7 +132,7 @@ The [Dockerfile](Dockerfile) packs the app and the anchor into one container, an
 contracts/askida   Soroban contract and its tests
 shared/            contract calls and money maths used by both browser and server
 server/            fee sponsor, rates, live feed, demo till, bank transfer
-src/               React app: Give, Take, Kasa (till)
+src/               React app: Home, Give, Take, Kasa (till); texts in i18n.ts
 scripts/           deploy, invite codes, testnet checks
 deploy/            starts the app and the anchor together when hosted
 ```
@@ -160,7 +160,7 @@ deploy/            starts the app and the anchor together when hosted
 - Printed QR cards for people without a phone
 - A Chilean anchor, so shops in Santiago can cash out in pesos
 - Passkey login for shops
-- Spanish and English interface
+- Spanish interface
 - A pilot with a real association and a few shops in one neighbourhood
 
 Collecting public donations may require a permit, for example in Türkiye. A real launch would run with an association that already holds one.
