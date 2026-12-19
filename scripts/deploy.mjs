@@ -15,16 +15,20 @@ const shops = [
   { key: "askida-picada", name: "La Picada", city: "santiago" },
 ];
 
-const [admin, partner] = await Promise.all([
+const [admin, partner, donor] = await Promise.all([
   account("askida-admin"), account("askida-partner"),
   account("askida-donor"), account("askida-student"),
 ]);
-await Promise.all(shops.map(async (s) => {
-  s.address = await account(s.key);
-  // G... hesabı, USDC alabilmek için önce ona güven hattı (trustline) açmalı.
-  if (asset !== "native")
-    await stellar("tx", "new", "change-trust", "--source", s.key, "--line", asset, "--network", "testnet");
-}));
+// G... hesabı, USDC alabilmek için önce ona güven hattı (trustline) açmalı.
+const trust = (key) => asset === "native" ? null :
+  stellar("tx", "new", "change-trust", "--source", key, "--line", asset, "--network", "testnet");
+await Promise.all([
+  trust("askida-donor"),
+  ...shops.map(async (s) => {
+    s.address = await account(s.key);
+    await trust(s.key);
+  }),
+]);
 
 const sac = await stellar("contract", "id", "asset", "--asset", asset, "--network", "testnet");
 const id = await stellar(
@@ -43,3 +47,4 @@ const file = `deployments/testnet-${token}.json`;
 writeFileSync(file, JSON.stringify(
   { network: "testnet", contract: id, token: sac, asset, admin, partner, shops }, null, 2) + "\n");
 console.log(`${file}\nhttps://stellar.expert/explorer/testnet/contract/${id}`);
+if (asset !== "native") console.log(`Test USDC gönderilecek bağışçı hesabı: ${donor}`);
