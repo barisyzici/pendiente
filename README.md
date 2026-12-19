@@ -10,7 +10,16 @@ Askıda joins two traditions that grew up on opposite sides of the planet: Türk
 
 Built for the *Build Your Bridge* hackathon, Payments & Remittances. Everything runs on **Stellar testnet**; no real money moves.
 
-**Try it: https://askida-pendiente.onrender.com** (free hosting; the first visit can take about a minute to wake up)
+[![Tests](https://github.com/barisyzici/pendiente/actions/workflows/test.yml/badge.svg)](https://github.com/barisyzici/pendiente/actions/workflows/test.yml)
+
+## Try it in three minutes
+
+**https://askida-pendiente.onrender.com** (free hosting; the first visit can take about a minute to wake up). One device with a fingerprint, Face ID or screen lock is enough. The interface is in English, Spanish and Turkish.
+
+1. **Leave a meal.** Choose a city and the number of meals. You are not charged.
+2. **Pick a meal.** Tap **Give me a demo code**, register, and choose a shop and a dish.
+3. Under your QR code, tap **Go to the till with this code** and take the payment as the shop would. With a second device you can scan the code instead.
+4. At an Istanbul shop, tap **Send to my bank**.
 
 ![The home page, with meals hanging on a rail](docs/home.png)
 
@@ -61,6 +70,7 @@ The donor then sees how many meals have been picked up in that city since they g
 | The anchor's bank, identity check and lira transfer | *Simulated* by TR Mock Anchor, which we run ourselves |
 | Cashing out in Chilean pesos | *Not built yet* |
 | Shops, menus and prices | *Sample data*; the server holds the demo shops' testnet keys |
+| Invite codes from an association | *Demo shortcut*: the app hands out testnet codes so that anyone can try it |
 
 ## See it on chain
 
@@ -120,7 +130,7 @@ npm run dev
 
 `npm run invite` prints an invite code. Open http://localhost:5173. If you added the anchor, start it in a second terminal with `npm run anchor`.
 
-To try it on one computer, leave a meal, register under **Pick a meal** with the code and choose a dish. Then copy the text under "Camera not reading it?" into **Till**, with the same shop selected. The interface is in English and Turkish; switch at the top right.
+Then follow the steps in [Try it in three minutes](#try-it-in-three-minutes), using that code.
 
 ### Put it online
 
@@ -132,7 +142,7 @@ The [Dockerfile](Dockerfile) packs the app and the anchor into one container, an
 contracts/askida   Soroban contract and its tests
 shared/            contract calls and money maths used by both browser and server
 server/            fee sponsor, rates, live feed, demo till, bank transfer
-src/               React app: Home, Give, Take, Kasa (till); texts in i18n.ts
+src/               React app: Home, Give, Take, Kasa (till); texts in i18n.ts and es.ts
 scripts/           deploy, invite codes, testnet checks
 deploy/            starts the app and the anchor together when hosted
 ```
@@ -160,7 +170,6 @@ deploy/            starts the app and the anchor together when hosted
 - Printed QR cards for people without a phone
 - A Chilean anchor, so shops in Santiago can cash out in pesos
 - Passkey login for shops
-- Spanish interface
 - A pilot with a real association and a few shops in one neighbourhood
 
 Collecting public donations may require a permit, for example in Türkiye. A real launch would run with an association that already holds one.

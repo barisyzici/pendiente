@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { WALLET_WASM_HASH, arg, callFunction, friendlyError, parseQr, read, send } from "../shared/askida.ts";
 import type { Config } from "../shared/askida.ts";
 import { createBankTransfer } from "./bank.ts";
+import { createDemoCodes } from "./demo-codes.ts";
 import { startExpiryWatch } from "./expire.ts";
 import { createFeed } from "./feed.ts";
 import { MENUS } from "./menus.ts";
@@ -76,6 +77,10 @@ app.get("/api/config", (c) => c.json(config));
 app.get("/api/rates", async (c) => c.json(await getRates()));
 
 app.get("/api/feed", async (c) => c.json(await feed()));
+
+/** Demo: davet kodu olmayan ziyaretçiye (ör. jüri) kullanılmamış bir kod verir. */
+const demoCode = createDemoCodes(config.contract, deployment.demoCodes ?? []);
+app.post("/api/demo-code", async (c) => c.json({ code: await demoCode() }));
 
 /** SİMÜLASYON: banka ödemesi yapılmış sayılır. Cüzdanda eksik olan kadar test parası gönderir. */
 app.post("/api/simulate-payment", async (c) => {

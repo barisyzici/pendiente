@@ -1,7 +1,7 @@
 // Esnaf kasası: QR okut, tutarı yerel parayla gör, günlük toplamı izle.
 import QrScanner from "qr-scanner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CITIES, friendlyError, money, read, reads, arg, toLocal, type Config, type Rates, type Shop, type Withdrawal } from "../../shared/askida.ts";
+import { CITIES, HANDOVER, friendlyError, money, read, reads, arg, toLocal, type Config, type Rates, type Shop, type Withdrawal } from "../../shared/askida.ts";
 import { get, post, useLive } from "../api.ts";
 import { CheckIcon, ScanIcon } from "../art.tsx";
 import { currentLang, t, tData, type Text } from "../i18n.ts";
@@ -12,7 +12,8 @@ export function Kasa({ config, rates }: { config: Config; rates: Rates }) {
   const [key, setKey] = useState(() => localStorage.getItem(SHOP) ?? config.shops[0].key);
   const shop = config.shops.find((s) => s.key === key) ?? config.shops[0];
   const [scanning, setScanning] = useState(false);
-  const [text, setText] = useState("");
+  const [handed, setHanded] = useState(() => sessionStorage.getItem(HANDOVER) ?? "");
+  const [text, setText] = useState(handed);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [paid, setPaid] = useState<{ amount: bigint; hash: string } | null>(null);
@@ -30,6 +31,7 @@ export function Kasa({ config, rates }: { config: Config; rates: Rates }) {
       const r = await post<{ hash: string; value: string }>("/api/redeem", { shop: shop.key, qr });
       setPaid({ amount: BigInt(r.value), hash: r.hash });
       setText("");
+      sessionStorage.removeItem(HANDOVER);
       void today.refresh();
     } catch (e) {
       setError(friendlyError(e));
@@ -44,6 +46,9 @@ export function Kasa({ config, rates }: { config: Config; rates: Rates }) {
     setPaid(null);
     setError("");
     setScanning(false);
+    setHanded("");
+    setText("");
+    sessionStorage.removeItem(HANDOVER);
   }
 
   return (
@@ -70,12 +75,19 @@ export function Kasa({ config, rates }: { config: Config; rates: Rates }) {
           <div className="paid">
             <p className="big"><CheckIcon />{t("{amount} alındı", { amount: local(paid.amount) })}</p>
             <a href={`https://stellar.expert/explorer/testnet/tx/${paid.hash}`} target="_blank" rel="noreferrer">{t("İşlemi zincirde gör")}</a>
+            {handed && <p><a href="#/al">{t("Müşterinin ekranına dön")}</a></p>}
           </div>
         )}
         {busy && <p>{t("Ödeme alınıyor…")}</p>}
         {error && <p className="error">{tData(error)}</p>}
       </div>
 
+      {handed && text === handed && !busy && (
+        <div className="demo">
+          <p>{t("Müşterinin kodu hazır. Esnaf gibi ödemeyi al.")}</p>
+          <button className="primary" onClick={() => redeem(handed)}>{t("Ödemeyi al")}</button>
+        </div>
+      )}
       {scanning
         ? <Camera onText={redeem} onFail={(m) => { setScanning(false); setError(m); }} onCancel={() => setScanning(false)} />
         : <button className="primary" disabled={busy} onClick={() => { setPaid(null); setError(""); setScanning(true); }}><ScanIcon />{t("QR okut")}</button>}

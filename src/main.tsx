@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import type { Config, Rates } from "../shared/askida.ts";
 import { get, useLive } from "./api.ts";
 import { GiveIcon, Logo, TakeIcon, TillIcon } from "./art.tsx";
-import { currentLang, setLang, t, type Lang, type Text } from "./i18n.ts";
+import { LANGS, currentLang, setLang, t, type Lang, type Text } from "./i18n.ts";
 import { Give } from "./screens/Give.tsx";
 import { Home } from "./screens/Home.tsx";
 import { Kasa } from "./screens/Kasa.tsx";
@@ -38,8 +38,8 @@ function App() {
             {link("kasa", "Kasa", <TillIcon />)}
           </nav>
           <div className="langs" role="group" aria-label={t("Dil")}>
-            {(["tr", "en"] as const).map((l) => (
-              <button key={l} lang={l} aria-label={l === "tr" ? "Türkçe" : "English"} aria-pressed={l === lang}
+            {(Object.keys(LANGS) as Lang[]).map((l) => (
+              <button key={l} lang={l} aria-label={LANGS[l]} aria-pressed={l === lang}
                 onClick={() => { setLang(l); showLang(l); }}>{l.toUpperCase()}</button>
             ))}
           </div>

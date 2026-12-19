@@ -2,10 +2,10 @@
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  CITIES, arg, averageMeal, checkInvite, friendlyError, isMember, money, normalizeCode, qrText, reads, toHex, toUnits,
+  CITIES, HANDOVER, arg, averageMeal, checkInvite, friendlyError, isMember, money, normalizeCode, qrText, reads, toHex, toUnits,
   type City, type Config, type Dish, type Rates, type Shop,
 } from "../../shared/askida.ts";
-import { useLive } from "../api.ts";
+import { post, useLive } from "../api.ts";
 import { t, tData } from "../i18n.ts";
 import { CheckIcon, Rail } from "../art.tsx";
 import { createWallet, findWallet, invoke, savedAddress } from "../wallet.ts";
@@ -53,6 +53,17 @@ function Join({ config, onDone }: { config: Config; onDone: () => void }) {
     }
   }
 
+  async function demoCode() {
+    setBusy(true);
+    setError("");
+    try {
+      setCode((await post<{ code: string }>("/api/demo-code", {})).code);
+    } catch (err) {
+      setError(friendlyError(err));
+    }
+    setBusy(false);
+  }
+
   async function comeBack() {
     setBusy(true);
     setError("");
@@ -82,6 +93,10 @@ function Join({ config, onDone }: { config: Config; onDone: () => void }) {
         {error && <p className="error" role="alert">{tData(error)}</p>}
         <button className="primary" disabled={busy || !normalizeCode(code)}>{t(busy ? "Bekleniyor…" : "Kayıt ol")}</button>
       </form>
+      <div className="demo">
+        <p><strong>{t("Davet kodun yok mu?")}</strong> <button className="link" disabled={busy} onClick={demoCode}>{t("Bana deneme kodu ver")}</button></p>
+        <p className="quiet">{t("Yalnızca demo için. Gerçekte kodu dernek veya kulüp verir.")}</p>
+      </div>
       <p>{t("Şifre yok. Telefonun parmak izi, Face ID veya ekran kilidini birkaç kez sorar.")}</p>
       <p><button className="link" disabled={busy} onClick={comeBack}>{t("Daha önce kayıt oldum")}</button></p>
       <p className="quiet">{t("Adını ya da telefonunu sormuyoruz. Kodu sana derneğin veya kulübün verir.")}</p>
@@ -222,6 +237,13 @@ function TicketView({ config, ticket, onClose }: { config: Config; ticket: Ticke
         </p>
         </div>
       </div>
+      <p className="solo">
+        {t("Tek cihazla mı deniyorsun?")}<br />
+        <a className="button ghost" href="#/kasa" onClick={() => {
+          sessionStorage.setItem(HANDOVER, qrText(ticket.id, ticket.secret));
+          localStorage.setItem("askida.kasa", shop.key);
+        }}>{t("Kasaya bu kodla geç (demo)")}</a>
+      </p>
       <details>
         <summary>{t("Kamera okumuyor mu?")}</summary>
         <p>{t("Bu metni kasadaki kutuya yapıştır:")}</p>

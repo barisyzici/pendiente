@@ -123,6 +123,9 @@ export function callFunction(contract: string, fn: string, ...args: xdr.ScVal[])
 
 // ---------- QR ve davet kodu ----------
 
+/** "Bu kodla kasaya geç" düğmesi: QR metnini aynı cihazdaki kasaya taşır. */
+export const HANDOVER = "askida.deneme";
+
 export const normalizeCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 

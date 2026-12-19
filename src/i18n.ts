@@ -1,6 +1,9 @@
-// Dil: ekrandaki metinlerin anahtarı Türkçe cümlenin kendisidir, İngilizcesi bu sözlüktedir.
+// Dil: ekrandaki metinlerin anahtarı Türkçe cümlenin kendisidir. İngilizcesi burada, İspanyolcası es.ts içindedir.
 // t() yalnızca sözlükte olan metni kabul eder; çevirisi unutulan metin derlemede hata verir.
-export type Lang = "tr" | "en";
+import { ES, ES_DATA } from "./es.ts";
+
+export const LANGS = { tr: "Türkçe", en: "English", es: "Español" } as const;
+export type Lang = keyof typeof LANGS;
 const KEY = "askida.dil";
 
 const EN = {
@@ -93,6 +96,9 @@ const EN = {
   "Davet kodu": "Invite code",
   "Bekleniyor…": "Waiting…",
   "Kayıt ol": "Register",
+  "Davet kodun yok mu?": "No invite code?",
+  "Bana deneme kodu ver": "Give me a demo code",
+  "Yalnızca demo için. Gerçekte kodu dernek veya kulüp verir.": "For the demo only. In real life, an association or club hands out the code.",
   "Şifre yok. Telefonun parmak izi, Face ID veya ekran kilidini birkaç kez sorar.": "No password. Your phone asks for your fingerprint, Face ID or screen lock a few times.",
   "Daha önce kayıt oldum": "I have registered before",
   "Adını ya da telefonunu sormuyoruz. Kodu sana derneğin veya kulübün verir.": "We don't ask for your name or phone number. Your association or club gives you the code.",
@@ -117,6 +123,8 @@ const EN = {
   "{time} içinde kullan": "Use within {time}",
   "Süre şu an okunamıyor, kod yine de geçerli.": "The time left can't be read right now, but the code still works.",
   "Süre okunuyor…": "Checking the time left…",
+  "Tek cihazla mı deniyorsun?": "Trying this on one device?",
+  "Kasaya bu kodla geç (demo)": "Go to the till with this code (demo)",
   "Kamera okumuyor mu?": "Camera not reading it?",
   "Bu metni kasadaki kutuya yapıştır:": "Paste this text into the box at the till:",
 
@@ -125,6 +133,8 @@ const EN = {
   "Bugünkü toplam": "Today's total",
   "Ödeme al": "Take a payment",
   "{amount} alındı": "{amount} received",
+  "Müşterinin ekranına dön": "Back to the customer's screen",
+  "Müşterinin kodu hazır. Esnaf gibi ödemeyi al.": "The customer's code is ready. Take the payment as the shop would.",
   "Ödeme alınıyor…": "Taking payment…",
   "QR okut": "Scan QR",
   "Kamera yoksa kodu yapıştır": "No camera? Paste the code",
@@ -145,7 +155,7 @@ const EN = {
 } as const;
 
 // Sunucudan, kontrattan ve menülerden gelen metinler.
-const EN_DATA: Record<string, string> = {
+const EN_DATA = {
   "Bu davet kodu geçersiz ya da daha önce kullanılmış.": "This invite code is not valid or has already been used.",
   "Bu cihaz zaten kayıtlı.": "This device is already registered.",
   "Önce davet koduyla kayıt olmalısın.": "You need to register with an invite code first.",
@@ -175,6 +185,7 @@ const EN_DATA: Record<string, string> = {
   "Desteklenmeyen işlem.": "Unsupported transaction.",
   "Kullanıcı imzası eksik.": "The user's signature is missing.",
   "Bu bir Askıda QR kodu değil.": "This is not an Askıda QR code.",
+  "Deneme kodları bitti. Davet kodun varsa onu kullanabilirsin.": "We are out of demo codes. If you have an invite code, you can use it.",
   "Simit ve çay": "Simit and tea",
   "Peynirli börek": "Cheese börek",
   "Kahvaltı tabağı": "Breakfast plate",
@@ -184,11 +195,13 @@ const EN_DATA: Record<string, string> = {
 };
 
 export type Text = keyof typeof EN;
+export type DataText = keyof typeof EN_DATA;
 
 function initial(): Lang {
   const saved = localStorage.getItem(KEY);
-  if (saved === "tr" || saved === "en") return saved;
-  return navigator.language.toLowerCase().startsWith("tr") ? "tr" : "en";
+  if (saved && Object.hasOwn(LANGS, saved)) return saved as Lang;
+  const device = navigator.language.slice(0, 2).toLowerCase();
+  return Object.hasOwn(LANGS, device) ? (device as Lang) : "en";
 }
 let lang: Lang = initial();
 document.documentElement.lang = lang;
@@ -200,9 +213,9 @@ export function setLang(next: Lang) {
   document.documentElement.lang = next;
 }
 
-/** Metni seçili dilde verir. {ad} yerlerini doldurur; {s} İngilizce çoğul ekidir. */
+/** Metni seçili dilde verir. {ad} yerlerini doldurur; {s} çoğul ekidir. */
 export function t(text: Text, values: Record<string, string | number> = {}): string {
-  const template: string = lang === "en" ? EN[text] : text;
+  const template: string = lang === "tr" ? text : lang === "en" ? EN[text] : ES[text];
   return template.replace(/\{(\w+)\}/g, (_, name: string) =>
     name === "s" ? (values.n === 1 ? "" : "s") : String(values[name]));
 }
@@ -211,6 +224,7 @@ export function t(text: Text, values: Record<string, string | number> = {}): str
 export function tData(text: string): string {
   if (lang === "tr") return text;
   const code = /^İşlem reddedildi \(kod (\d+)\)\.$/.exec(text)?.[1];
-  if (code) return `The transaction was rejected (code ${code}).`;
-  return EN_DATA[text] ?? (EN as Record<string, string>)[text] ?? text;
+  if (code) return lang === "en" ? `The transaction was rejected (code ${code}).` : `La transacción fue rechazada (código ${code}).`;
+  const words: Record<string, string> = lang === "en" ? { ...EN, ...EN_DATA } : { ...ES, ...ES_DATA };
+  return words[text] ?? text;
 }
