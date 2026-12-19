@@ -1,7 +1,9 @@
 // Yayındaki başlatıcı: anchor'ı ve uygulamayı birlikte çalıştırır.
 // Anchor çökerse yeniden başlar, uygulama bu sırada ödeme almaya devam eder. Uygulama çökerse paket kapanır.
 import { spawn, type ChildProcess } from "node:child_process";
+import { checkSecrets } from "./secrets.ts";
 
+checkSecrets();
 const { PATH, NODE_ENV, PORT = "10000", BANK_SECRET } = process.env;
 const ANCHOR = "localhost:8787";
 let stopping = false;
