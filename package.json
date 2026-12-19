@@ -17,6 +17,7 @@
     "@hono/node-server": "^2.1.13",
     "@stellar/stellar-sdk": "^16.4.1",
     "hono": "^5.0.3",
+    "passkey-kit": "^0.20.1",
     "qr-scanner": "^1.4.2",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

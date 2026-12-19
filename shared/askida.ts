@@ -6,6 +6,8 @@ import {
 
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const PASSPHRASE = Networks.TESTNET;
+/** Passkey Kit'in testnet'teki akıllı cüzdan kodu (passkey-kit, deployments-2026-09-01). */
+export const WALLET_WASM_HASH = "97ce047884106b1c6c3bb40b8973cc48db1c4dad95c9e20462bf2c701daa764e";
 
 export type City = "istanbul" | "santiago";
 export type Currency = "TRY" | "CLP";
@@ -65,6 +67,19 @@ export const reads = (contract: string) => ({
 
 // Kaynak hesap başına tek sıra: aynı hesabın iki işlemi çakışmasın.
 const queues = new Map<string, Promise<unknown>>();
+
+/** Kod kullanılabilir mi? İşlem göndermeden bakar; geçersizse kontratın hatasını verir. */
+export const checkInvite = (contract: string, code: Uint8Array) =>
+  simulate(contract, "register", arg.address(Keypair.random().publicKey()), arg.bytes(code));
+
+/** Kontrat üyeliğe koddan önce bakar: boş kodla denenince üye için 6 numaralı hatayı verir. */
+export const isMember = (contract: string, who: string) =>
+  simulate(contract, "register", arg.address(who), arg.bytes(new Uint8Array()))
+    .then(() => false, (e: Error) => {
+      if (e.message.includes("Error(Contract, #6)")) return true;
+      if (e.message.includes("Error(Contract, #5)")) return false;
+      throw e;
+    });
 
 /** İşlemi `payer` hesabıyla gönderir, sonucu bekler. Yalnızca sunucuda kullanılır. */
 export function send(payer: Keypair, func: xdr.HostFunction, auth?: xdr.SorobanAuthorizationEntry[]) {
@@ -133,6 +148,7 @@ const MESSAGES: Record<number, string> = {
 
 export function friendlyError(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
+  if (/Error\((Auth|Crypto),/.test(text)) return "İmza doğrulanamadı. Tekrar dene.";
   const code = /Error\(Contract, #(\d+)\)/.exec(text)?.[1];
   if (code) return MESSAGES[Number(code)] ?? `İşlem reddedildi (kod ${code}).`;
   if (/HostError|fetch|network|ECONN|timeout/i.test(text)) return "Stellar ağına ulaşılamadı. Biraz sonra tekrar dene.";

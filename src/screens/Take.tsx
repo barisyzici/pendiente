@@ -2,11 +2,11 @@
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  CITIES, arg, friendlyError, money, normalizeCode, qrText, reads, toHex, toUnits,
+  CITIES, arg, checkInvite, friendlyError, isMember, money, normalizeCode, qrText, reads, toHex, toUnits,
   type City, type Config, type Dish, type Rates, type Shop,
 } from "../../shared/askida.ts";
 import { useLive } from "../api.ts";
-import { createWallet, invoke, savedAddress } from "../wallet.ts";
+import { createWallet, findWallet, invoke, savedAddress } from "../wallet.ts";
 
 interface Ticket { id: string; secret: string; shop: string; dish: Dish }
 interface Props { config: Config; rates: Rates }
@@ -36,16 +36,33 @@ function Join({ config, onDone }: { config: Config; onDone: () => void }) {
     setBusy(true);
     setError("");
     try {
+      // Kod geçersizse boşuna passkey oluşturmayalım.
+      const bytes = new TextEncoder().encode(normalizeCode(code));
+      await checkInvite(config.contract, bytes);
       const me = await createWallet();
-      await invoke(config.contract, "register", arg.address(me), arg.bytes(new TextEncoder().encode(normalizeCode(code))));
+      await invoke(config.contract, "register", arg.address(me), arg.bytes(bytes));
       onDone();
     } catch (err) {
       // Önceki denemede kayıt zincire geçmiş ama yanıtı bize ulaşmamış olabilir.
       const me = savedAddress();
-      if (me && await reads(config.contract).canEat(me).catch(() => false)) return onDone();
+      if (me && await isMember(config.contract, me).catch(() => false)) return onDone();
       setError(friendlyError(err));
       setBusy(false);
     }
+  }
+
+  async function comeBack() {
+    setBusy(true);
+    setError("");
+    try {
+      const me = await findWallet();
+      if (await isMember(config.contract, me)) return onDone();
+      setError("Cüzdanın duruyor ama henüz kayıtlı değil. Davet kodunu girip kayıt ol.");
+    } catch (err) {
+      console.error(err);
+      setError("Askıda hesabın bulunamadı. Biraz sonra tekrar dene ya da davet koduyla kayıt ol.");
+    }
+    setBusy(false);
   }
 
   return (
@@ -57,8 +74,10 @@ function Join({ config, onDone }: { config: Config; onDone: () => void }) {
         <input id="code" className="code" value={code} onChange={(e) => setCode(e.target.value)}
           placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy || !normalizeCode(code)}>{busy ? "Kaydediliyor…" : "Kayıt ol"}</button>
+        <button className="primary" disabled={busy || !normalizeCode(code)}>{busy ? "Bekleniyor…" : "Kayıt ol"}</button>
       </form>
+      <p>Şifre yok. Telefonun parmak izi, Face ID veya ekran kilidini birkaç kez sorar.</p>
+      <p><button className="link" disabled={busy} onClick={comeBack}>Daha önce kayıt oldum</button></p>
       <p className="quiet">Adını ya da telefonunu sormuyoruz. Kodu sana derneğin veya kulübün verir.</p>
     </>
   );

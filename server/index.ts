@@ -4,7 +4,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Address, Keypair, xdr } from "@stellar/stellar-sdk";
 import { Hono } from "hono";
-import { arg, callFunction, friendlyError, parseQr, send } from "../shared/askida.ts";
+import { WALLET_WASM_HASH, arg, callFunction, friendlyError, parseQr, send } from "../shared/askida.ts";
 import type { Config } from "../shared/askida.ts";
 import { MENUS } from "./menus.ts";
 import { getRates } from "./rates.ts";
@@ -20,8 +20,25 @@ const config: Config = {
   shops: deployment.shops.map((s: Config["shops"][number]) => ({ ...s, menu: MENUS[s.key] ?? [] })),
 };
 
-// Ücreti yalnızca bu işlemler için öderiz.
+// Ücreti yalnızca bu işlemler için öderiz: kendi kontratımızdaki iki çağrı ve passkey cüzdanı açmak.
 const SPONSORED = new Set(["register", "reserve"]);
+
+function isSponsored(func: xdr.HostFunction): boolean {
+  switch (func.switch().name) {
+    case "hostFunctionTypeInvokeContract": {
+      const call = func.invokeContract();
+      return Address.fromScAddress(call.contractAddress()).toString() === config.contract
+        && SPONSORED.has(call.functionName().toString());
+    }
+    case "hostFunctionTypeCreateContractV2": {
+      const code = func.createContractV2().executable();
+      return code.switch().name === "contractExecutableWasm"
+        && Buffer.from(code.wasmHash()).toString("hex") === WALLET_WASM_HASH;
+    }
+    default:
+      return false;
+  }
+}
 
 const app = new Hono();
 app.onError((e, c) => {
@@ -38,11 +55,7 @@ app.post("/api/submit", async (c) => {
   const func = xdr.HostFunction.fromXDR(body.func, "base64");
   const auth = body.auth.map((a) => xdr.SorobanAuthorizationEntry.fromXDR(a, "base64"));
 
-  if (func.switch().name !== "hostFunctionTypeInvokeContract") throw new Error("Desteklenmeyen işlem.");
-  const call = func.invokeContract();
-  const target = Address.fromScAddress(call.contractAddress()).toString();
-  if (target !== config.contract || !SPONSORED.has(call.functionName().toString()))
-    throw new Error("Desteklenmeyen işlem.");
+  if (!isSponsored(func)) throw new Error("Desteklenmeyen işlem.");
   // Sponsor yalnızca ücret öder; onun imzası kullanıcı izni yerine geçemez.
   if (auth.length === 0 || auth.some((a) => a.credentials().switch().name === "sorobanCredentialsSourceAccount"))
     throw new Error("Kullanıcı imzası eksik.");
