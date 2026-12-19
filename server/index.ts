@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { WALLET_WASM_HASH, arg, callFunction, friendlyError, parseQr, read, send } from "../shared/askida.ts";
 import type { Config } from "../shared/askida.ts";
 import { createBankTransfer } from "./bank.ts";
+import { startExpiryWatch } from "./expire.ts";
 import { createFeed } from "./feed.ts";
 import { MENUS } from "./menus.ts";
 import { getRates } from "./rates.ts";
@@ -46,6 +47,7 @@ function isSponsored(func: xdr.HostFunction): boolean {
 }
 
 const feed = createFeed(config.contract);
+startExpiryWatch(config.contract, sponsor);
 const balance = (who: string) => read<bigint>(deployment.token, "balance", arg.address(who));
 const bankTransfer = token === "usdc" && process.env.ANCHOR_DOMAIN
   ? createBankTransfer(process.env.ANCHOR_DOMAIN, new Asset(...(deployment.asset.split(":") as [string, string])))
