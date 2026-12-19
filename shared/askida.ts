@@ -1,6 +1,6 @@
 // Kontratla konuşan ortak kod: hem tarayıcı hem sunucu kullanır.
 import {
-  Account, Contract, Keypair, Networks, Operation, TransactionBuilder,
+  Account, Contract, Keypair, Memo, Networks, Operation, TransactionBuilder,
   nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 
@@ -23,7 +23,11 @@ export interface Rates {
   source: "reflector" | "sabit";
   updatedAt: number | null;
 }
-export interface Config { contract: string; token: "usdc" | "xlm"; shops: Shop[] }
+export interface Config { contract: string; token: "usdc" | "xlm"; tokenAddress: string; shops: Shop[] }
+/** Dükkânın anchor üzerinden banka aktarımı; tutarlar TL. */
+export interface Withdrawal {
+  id: string; status: "moving" | "done" | "failed"; amount: number | null; fee: number | null; at: string; tx: string;
+}
 
 /** Zincirdeki bir olay. city = null: "en çok nerede gerekiyorsa". */
 export interface FeedItem {
@@ -86,15 +90,20 @@ export const isMember = (contract: string, who: string) =>
       throw e;
     });
 
-/** İşlemi `payer` hesabıyla gönderir, sonucu bekler. Yalnızca sunucuda kullanılır. */
-export function send(payer: Keypair, func: xdr.HostFunction, auth?: xdr.SorobanAuthorizationEntry[]) {
+/** Kontrat çağrısını `payer` hesabıyla gönderir. */
+export const send = (payer: Keypair, func: xdr.HostFunction, auth?: xdr.SorobanAuthorizationEntry[]) =>
+  sendOperation(payer, Operation.invokeHostFunction({ func, auth }));
+
+/** İşlemi gönderir ve sonucu bekler. Yalnızca sunucuda kullanılır. */
+export function sendOperation(payer: Keypair, op: xdr.Operation, memo: Memo = Memo.none()) {
   const key = payer.publicKey();
   const job = (queues.get(key) ?? Promise.resolve()).catch(() => {}).then(async () => {
-    const tx = new TransactionBuilder(await server.getAccount(key), { fee: "10000", networkPassphrase: PASSPHRASE })
-      .addOperation(Operation.invokeHostFunction({ func, auth }))
+    const tx = new TransactionBuilder(await server.getAccount(key), { fee: "10000", networkPassphrase: PASSPHRASE, memo })
+      .addOperation(op)
       .setTimeout(30)
       .build();
-    const ready = await server.prepareTransaction(tx);
+    const isCall = op.body().switch().name === "invokeHostFunction";
+    const ready = isCall ? await server.prepareTransaction(tx) : tx;
     ready.sign(payer);
     const sent = await server.sendTransaction(ready);
     if (sent.status === "ERROR") throw new Error("İşlem ağ tarafından kabul edilmedi.");

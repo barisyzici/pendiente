@@ -99,3 +99,4 @@ legend { font-weight: 550; padding: 0; margin-bottom: .35rem; }
 .feed li { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px dashed var(--line); padding: .65rem 0; font-size: .95rem; }
 .feed a { color: inherit; text-decoration-color: var(--line); text-underline-offset: .2em; }
 .feed time { color: var(--muted); white-space: nowrap; font-size: .85rem; }
+.bank { margin: 1rem 0; }

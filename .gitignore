@@ -11,3 +11,6 @@ test_snapshots/
 # Kişisel çalışma notları
 CLAUDE.md
 .claude/
+
+# Yerelde çalışan TR Mock Anchor (kaankacar/tr-mock-anchor)
+.anchor/

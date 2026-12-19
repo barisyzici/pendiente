@@ -1,8 +1,8 @@
 // Esnaf kasası: QR okut, tutarı yerel parayla gör, günlük toplamı izle.
 import QrScanner from "qr-scanner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CITIES, friendlyError, money, reads, toLocal, type Config, type Rates } from "../../shared/askida.ts";
-import { post, useLive } from "../api.ts";
+import { CITIES, friendlyError, money, read, reads, arg, toLocal, type Config, type Rates, type Shop, type Withdrawal } from "../../shared/askida.ts";
+import { get, post, useLive } from "../api.ts";
 
 const SHOP = "askida.kasa";
 
@@ -78,7 +78,62 @@ export function Kasa({ config, rates }: { config: Config; rates: Rates }) {
         <h2>Bugünkü toplam</h2>
         <p className="big">{today.data !== null ? local(today.data) : today.failed ? "Şu an okunamıyor" : "…"}</p>
       </section>
+
+      <Bank key={shop.key} config={config} shop={shop} local={local} lastSale={paid?.hash} />
     </>
+  );
+}
+
+const WITHDRAWAL_STATUS = { moving: "yolda", done: "hesaba geçti", failed: "tamamlanamadı" };
+
+function Bank({ config, shop, local, lastSale }: { config: Config; shop: Shop; local: (u: bigint) => string; lastSale?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const hasBank = shop.city === "istanbul" && config.token === "usdc";
+  const till = useLive(() => read<bigint>(config.tokenAddress, "balance", arg.address(shop.address)), [shop.address, lastSale], 15_000);
+  const moves = useLive(
+    () => (hasBank ? get<Withdrawal[]>(`/api/withdrawals/${shop.key}`) : Promise.resolve([])), [shop.key, hasBank], 5000);
+
+  async function withdraw() {
+    setBusy(true);
+    setError("");
+    try {
+      await post("/api/withdraw", { shop: shop.key });
+    } catch (e) {
+      setError(friendlyError(e));
+    }
+    setBusy(false);
+    void till.refresh();
+    void moves.refresh();
+  }
+
+  return (
+    <section className="slip">
+      <h2>Kasadaki para</h2>
+      <p className="big">{till.data !== null ? local(till.data) : till.failed ? "Şu an okunamıyor" : "…"}</p>
+      {hasBank ? (
+        <>
+          <button className="primary bank" disabled={busy || !till.data} onClick={withdraw}>{busy ? "Aktarılıyor…" : "Bankama aktar"}</button>
+          {error && <p className="error" role="alert">{error}</p>}
+          {!error && moves.failed && <p className="quiet">Banka aktarımı şu an kapalı. Ödeme almaya devam edebilirsin.</p>}
+          {!!moves.data?.length && (
+            <ul className="feed">
+              {moves.data.map((m) => (
+                <li key={m.id}>
+                  <a href={`https://stellar.expert/explorer/testnet/tx/${m.tx}`} target="_blank" rel="noreferrer">
+                    {m.amount === null ? "Aktarım" : money(m.amount, shop.city)} {WITHDRAWAL_STATUS[m.status]}
+                  </a>
+                  {m.fee !== null && <span className="quiet">kesinti {m.fee.toFixed(2).replace(".", ",")} TL</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="quiet">Çevirme işlemi test ortamındaki TR Mock Anchor ile yapılır. Banka hesabı ve havale simülasyondur.</p>
+        </>
+      ) : (
+        <p className="quiet">Peso olarak bankaya aktarma henüz yok, yol haritasında.</p>
+      )}
+    </section>
   );
 }
 

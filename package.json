@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "concurrently -k -n sunucu,web \"node --watch --env-file=.env server/index.ts\" \"vite\"",
     "build": "tsc --noEmit && vite build",
+    "anchor": "npm --prefix .anchor start",
     "start": "node --env-file=.env server/index.ts",
     "setup:env": "node scripts/env.mjs",
     "invite": "node scripts/invite.mjs"
