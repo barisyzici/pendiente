@@ -1,0 +1,201 @@
+// Askıdan al: davet koduyla kayıt, dükkân ve öğün seçimi, süreli QR.
+import QRCode from "qrcode";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  CITIES, arg, friendlyError, money, normalizeCode, qrText, reads, toHex, toUnits,
+  type City, type Config, type Dish, type Rates, type Shop,
+} from "../../shared/askida.ts";
+import { useLive } from "../api.ts";
+import { createWallet, invoke, savedAddress } from "../wallet.ts";
+
+interface Ticket { id: string; secret: string; shop: string; dish: Dish }
+interface Props { config: Config; rates: Rates }
+
+export function Take({ config, rates }: Props) {
+  const ticketKey = `askida.kupon.${config.contract}`;
+  const memberKey = `askida.kayit.${config.contract}`;
+  const [member, setMember] = useState(() => !!savedAddress() && !!localStorage.getItem(memberKey));
+  const [ticket, setTicket] = useState<Ticket | null>(() => JSON.parse(localStorage.getItem(ticketKey) ?? "null"));
+
+  if (!member)
+    return <Join config={config} onDone={() => { localStorage.setItem(memberKey, "1"); setMember(true); }} />;
+  if (ticket)
+    return <TicketView config={config} ticket={ticket}
+      onClose={() => { localStorage.removeItem(ticketKey); setTicket(null); }} />;
+  return <Shops config={config} rates={rates}
+    onTicket={(t) => { localStorage.setItem(ticketKey, JSON.stringify(t)); setTicket(t); }} />;
+}
+
+function Join({ config, onDone }: { config: Config; onDone: () => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const me = await createWallet();
+      await invoke(config.contract, "register", arg.address(me), arg.bytes(new TextEncoder().encode(normalizeCode(code))));
+      onDone();
+    } catch (err) {
+      // Önceki denemede kayıt zincire geçmiş ama yanıtı bize ulaşmamış olabilir.
+      const me = savedAddress();
+      if (me && await reads(config.contract).canEat(me).catch(() => false)) return onDone();
+      setError(friendlyError(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h1>Biri senin için askıya bir öğün bıraktı.</h1>
+      <p className="lead">Davet kodunu bir kez gir. Sonra her gün, seçtiğin dükkândan seçtiğin öğünü al.</p>
+      <form onSubmit={submit}>
+        <label htmlFor="code">Davet kodu</label>
+        <input id="code" className="code" value={code} onChange={(e) => setCode(e.target.value)}
+          placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy || !normalizeCode(code)}>{busy ? "Kaydediliyor…" : "Kayıt ol"}</button>
+      </form>
+      <p className="quiet">Adını ya da telefonunu sormuyoruz. Kodu sana derneğin veya kulübün verir.</p>
+    </>
+  );
+}
+
+function Shops({ config, rates, onTicket }: Props & { onTicket: (t: Ticket) => void }) {
+  const [city, setCity] = useState<City>("istanbul");
+  const [choice, setChoice] = useState<{ shop: Shop; dish: Dish } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const perUsd = rates.perUsd[CITIES[city].currency];
+  const shops = config.shops.filter((s) => s.city === city);
+
+  const live = useLive(async () => {
+    const r = reads(config.contract);
+    const [inCity, general, cap, canEat] = await Promise.all([
+      r.pool(city), r.pool(null), r.mealCap(city), r.canEat(savedAddress()!)]);
+    return { pool: inCity + general, cap, canEat };
+  }, [config.contract, city], 15_000);
+
+  const prices = shops.flatMap((s) => s.menu.map((d) => d.price));
+  const average = prices.reduce((a, b) => a + b, 0) / prices.length;
+  const meals = live.data && Number(live.data.pool / toUnits(average, perUsd));
+
+  async function take() {
+    if (!choice) return;
+    setBusy(true);
+    setError("");
+    try {
+      const secret = crypto.getRandomValues(new Uint8Array(32));
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", secret));
+      const { value } = await invoke(config.contract, "reserve",
+        arg.address(savedAddress()!), arg.address(choice.shop.address),
+        arg.amount(toUnits(choice.dish.price, perUsd)), arg.bytes(hash));
+      onTicket({ id: value!, secret: toHex(secret), shop: choice.shop.key, dish: choice.dish });
+    } catch (err) {
+      setError(friendlyError(err));
+      setBusy(false);
+      void live.refresh();
+    }
+  }
+
+  return (
+    <>
+      <div className="cities" role="group" aria-label="Şehir">
+        {(Object.keys(CITIES) as City[]).map((c) => (
+          <button key={c} aria-pressed={c === city} disabled={busy}
+            onClick={() => { setCity(c); setChoice(null); setError(""); }}>{CITIES[c].label}</button>
+        ))}
+      </div>
+      <h1>
+        {live.data === null
+          ? live.failed ? "Askıya şu an bakılamıyor." : "Askıya bakılıyor…"
+          : meals ? `${CITIES[city].label} askısında yaklaşık ${meals} öğün var.`
+          : live.data.pool > 0n ? `${CITIES[city].label} askısında az para kaldı.`
+          : `${CITIES[city].label} askısı şu an boş.`}
+      </h1>
+      {live.data && !live.data.canEat && (
+        <p className="notice">Bugünkü öğününü aldın. Yarın yine bekleriz.</p>
+      )}
+      {shops.map((shop) => (
+        <section className="slip" key={shop.key} aria-labelledby={shop.key}>
+          <h2 id={shop.key}>{shop.name}</h2>
+          {shop.menu.map((dish) => {
+            const cost = toUnits(dish.price, perUsd);
+            const ok = !!live.data?.canEat && cost <= live.data.pool && cost <= live.data.cap;
+            const chosen = choice?.shop.key === shop.key && choice.dish.name === dish.name;
+            return (
+              <button key={dish.name} className="dish" aria-pressed={chosen} disabled={!ok || busy}
+                onClick={() => setChoice({ shop, dish })}>
+                <span>{dish.name}</span><span className="price">{money(dish.price, city)}</span>
+              </button>
+            );
+          })}
+        </section>
+      ))}
+      {error && <p className="error" role="alert">{error}</p>}
+      {choice && (
+        <div className="bar">
+          <p><strong>{choice.dish.name}</strong><br />{choice.shop.name}</p>
+          <button className="primary" onClick={take} disabled={busy}>{busy ? "Ayrılıyor…" : "Askıdan al"}</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function TicketView({ config, ticket, onClose }: { config: Config; ticket: Ticket; onClose: () => void }) {
+  const shop = config.shops.find((s) => s.key === ticket.shop)!;
+  const [qr, setQr] = useState("");
+  const [now, setNow] = useState(Date.now());
+  const { data: voucher, failed } = useLive(
+    () => reads(config.contract).voucher(BigInt(ticket.id)), [config.contract, ticket.id], 4000);
+
+  useEffect(() => {
+    void QRCode.toString(qrText(ticket.id, ticket.secret), { type: "svg", margin: 0, errorCorrectionLevel: "M" }).then(setQr);
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [ticket]);
+
+  if (voucher?.status === "Redeemed")
+    return (
+      <>
+        <h1>Afiyet olsun!</h1>
+        <p className="lead">{shop.name} parasını aldı. Yarın yeni bir öğün seçebilirsin.</p>
+        <button className="primary" onClick={onClose}>Dükkânlara dön</button>
+      </>
+    );
+
+  const left = voucher && Math.max(0, Number(voucher.expires_at) - Math.floor(now / 1000));
+  if (voucher && (voucher.status === "Released" || left === 0))
+    return (
+      <>
+        <h1>Bu kodun süresi doldu.</h1>
+        <p className="lead">Öğünün parası askıya dönüyor, hakkın duruyor. Yeniden seçebilirsin.</p>
+        <button className="primary" onClick={onClose}>Yeniden seç</button>
+      </>
+    );
+
+  return (
+    <>
+      <h1>Bu kodu kasada göster.</h1>
+      <section className="slip ticket">
+        <h2>{shop.name}</h2>
+        <div className="qr" role="img" aria-label="Kasada okutulacak QR kodu" dangerouslySetInnerHTML={{ __html: qr }} />
+        <p className="dish-line"><span>{ticket.dish.name}</span><span className="price">{money(ticket.dish.price, shop.city)}</span></p>
+        <p className="timer">
+          {left !== null
+            ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} içinde kullan`
+            : failed ? "Süre şu an okunamıyor, kod yine de geçerli." : "Süre okunuyor…"}
+        </p>
+      </section>
+      <details>
+        <summary>Kamera okumuyor mu?</summary>
+        <p>Bu metni kasadaki kutuya yapıştır:</p>
+        <code>{qrText(ticket.id, ticket.secret)}</code>
+      </details>
+    </>
+  );
+}

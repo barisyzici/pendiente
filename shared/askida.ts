@@ -1,0 +1,140 @@
+// Kontratla konuşan ortak kod: hem tarayıcı hem sunucu kullanır.
+import {
+  Account, Contract, Keypair, Networks, Operation, TransactionBuilder,
+  nativeToScVal, rpc, scValToNative, xdr,
+} from "@stellar/stellar-sdk";
+
+export const RPC_URL = "https://soroban-testnet.stellar.org";
+export const PASSPHRASE = Networks.TESTNET;
+
+export type City = "istanbul" | "santiago";
+export type Currency = "TRY" | "CLP";
+export const CITIES: Record<City, { label: string; currency: Currency; locale: string }> = {
+  istanbul: { label: "İstanbul", currency: "TRY", locale: "tr-TR" },
+  santiago: { label: "Santiago", currency: "CLP", locale: "es-CL" },
+};
+
+export interface Dish { name: string; price: number } // yerel para birimiyle
+export interface Shop { key: string; name: string; city: City; address: string; menu: Dish[] }
+export interface Rates {
+  perUsd: Record<Currency, number>;
+  source: "reflector" | "sabit";
+  updatedAt: number | null;
+}
+export interface Config { contract: string; token: "usdc" | "xlm"; shops: Shop[] }
+
+export type VoucherStatus = "Open" | "Redeemed" | "Released";
+export interface Voucher { amount: bigint; expires_at: bigint; merchant: string; status: VoucherStatus }
+
+const server = new rpc.Server(RPC_URL);
+const sym = (s: string) => nativeToScVal(s, { type: "symbol" });
+export const arg = {
+  address: (a: string) => nativeToScVal(a, { type: "address" }),
+  amount: (n: bigint) => nativeToScVal(n, { type: "i128" }),
+  id: (n: bigint) => nativeToScVal(n, { type: "u64" }),
+  bytes: (b: Uint8Array) => nativeToScVal(b, { type: "bytes" }),
+  city: (c: City | null) => (c ? sym(c) : xdr.ScVal.scvVoid()),
+};
+
+/** İşlemi göndermeden çalıştırır. Okumalar ve imzalanacak izinler için yeter. */
+export async function simulate(contract: string, fn: string, ...args: xdr.ScVal[]) {
+  const nobody = new Account(Keypair.random().publicKey(), "0");
+  const tx = new TransactionBuilder(nobody, { fee: "100", networkPassphrase: PASSPHRASE })
+    .addOperation(new Contract(contract).call(fn, ...args))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return { result: sim.result!, ledger: sim.latestLedger };
+}
+
+async function read<T>(contract: string, fn: string, ...args: xdr.ScVal[]): Promise<T> {
+  return scValToNative((await simulate(contract, fn, ...args)).result.retval) as T;
+}
+
+export const reads = (contract: string) => ({
+  pool: (city: City | null) => read<bigint>(contract, "pool", arg.city(city)),
+  mealCap: (city: City) => read<bigint>(contract, "city_meal_cap", sym(city)),
+  canEat: (who: string) => read<boolean>(contract, "can_eat", arg.address(who)),
+  paidToday: (shop: string) => read<bigint>(contract, "merchant_paid_today", arg.address(shop)),
+  async voucher(id: bigint): Promise<Voucher> {
+    const v = await read<Omit<Voucher, "status"> & { status: [VoucherStatus] }>(contract, "voucher", arg.id(id));
+    return { ...v, status: v.status[0] };
+  },
+});
+
+// Kaynak hesap başına tek sıra: aynı hesabın iki işlemi çakışmasın.
+const queues = new Map<string, Promise<unknown>>();
+
+/** İşlemi `payer` hesabıyla gönderir, sonucu bekler. Yalnızca sunucuda kullanılır. */
+export function send(payer: Keypair, func: xdr.HostFunction, auth?: xdr.SorobanAuthorizationEntry[]) {
+  const key = payer.publicKey();
+  const job = (queues.get(key) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const tx = new TransactionBuilder(await server.getAccount(key), { fee: "10000", networkPassphrase: PASSPHRASE })
+      .addOperation(Operation.invokeHostFunction({ func, auth }))
+      .setTimeout(30)
+      .build();
+    const ready = await server.prepareTransaction(tx);
+    ready.sign(payer);
+    const sent = await server.sendTransaction(ready);
+    if (sent.status === "ERROR") throw new Error("İşlem ağ tarafından kabul edilmedi.");
+    const done = await server.pollTransaction(sent.hash, { attempts: 30 });
+    if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
+      throw new Error(`İşlem tamamlanamadı: ${sent.hash}`);
+    const value = done.returnValue ? scValToNative(done.returnValue) : null;
+    return { hash: sent.hash, value: typeof value === "bigint" ? value.toString() : value };
+  });
+  queues.set(key, job);
+  return job;
+}
+
+export function callFunction(contract: string, fn: string, ...args: xdr.ScVal[]): xdr.HostFunction {
+  return new Contract(contract).call(fn, ...args).body().invokeHostFunctionOp().hostFunction();
+}
+
+// ---------- QR ve davet kodu ----------
+
+export const normalizeCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+export const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+export const qrText = (id: string, secret: string) => `askida:${id}:${secret}`;
+export function parseQr(text: string): { id: bigint; secret: Uint8Array } | null {
+  const m = /^askida:(\d{1,19}):([0-9a-f]{64})$/.exec(text.trim());
+  return m && { id: BigInt(m[1]), secret: Uint8Array.from(m[2].match(/../g)!, (h) => parseInt(h, 16)) };
+}
+
+// ---------- Para ----------
+
+export const toUnits = (local: number, perUsd: number) => BigInt(Math.round((local / perUsd) * 1e7));
+export const toLocal = (units: bigint, perUsd: number) => (Number(units) / 1e7) * perUsd;
+export function money(amount: number, city: City) {
+  const { currency, locale } = CITIES[city];
+  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(amount));
+  return currency === "TRY" ? `${n} TL` : `$${n} CLP`;
+}
+
+// ---------- Hata mesajları ----------
+
+const MESSAGES: Record<number, string> = {
+  5: "Bu davet kodu geçersiz ya da daha önce kullanılmış.",
+  6: "Bu cihaz zaten kayıtlı.",
+  7: "Önce davet koduyla kayıt olmalısın.",
+  9: "Bu dükkân şu anda askıya kapalı.",
+  11: "Bu öğün şehrin üst sınırını aşıyor.",
+  12: "Bugünkü öğününü aldın. Yarın yine bekleriz.",
+  13: "Bu dükkânın bugünkü askısı doldu. Başka bir dükkân seçebilirsin.",
+  14: "Askıda bu öğüne yetecek para kalmadı. Daha uygun bir öğün seçebilirsin.",
+  15: "Böyle bir kupon yok.",
+  16: "Bu kupon başka bir dükkân için alınmış.",
+  17: "Bu kupon daha önce kullanılmış ya da iptal olmuş.",
+  18: "Bu kuponun süresi dolmuş.",
+  20: "QR kodu doğrulanamadı.",
+};
+
+export function friendlyError(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  const code = /Error\(Contract, #(\d+)\)/.exec(text)?.[1];
+  if (code) return MESSAGES[Number(code)] ?? `İşlem reddedildi (kod ${code}).`;
+  if (/HostError|fetch|network|ECONN|timeout/i.test(text)) return "Stellar ağına ulaşılamadı. Biraz sonra tekrar dene.";
+  return text;
+}
