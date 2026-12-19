@@ -12,9 +12,11 @@ Built for the *Build Your Bridge* hackathon, Payments & Remittances. Everything 
 
 **Try it: https://askida-pendiente.onrender.com** (free hosting; the first visit can take about a minute to wake up)
 
-| Leave a meal | Pick a meal | Show the code | Shop's till |
-|---|---|---|---|
-| ![Choosing a city, the number of meals and a currency](docs/give.png) | ![Shops and dishes priced in lira](docs/take.png) | ![QR code with a countdown](docs/qr.png) | ![Daily total and bank transfer](docs/till.png) |
+![The home page: each meal you add hangs on the rail](docs/give.png)
+
+| Pick a meal | Show the code | Shop's till |
+|---|---|---|
+| ![Shops and dishes priced in lira](docs/take.png) | ![QR code with a countdown](docs/qr.png) | ![Daily total, QR scan and cash in the till](docs/till.png) |
 
 ## The problem
 

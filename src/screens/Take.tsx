@@ -6,6 +6,7 @@ import {
   type City, type Config, type Dish, type Rates, type Shop,
 } from "../../shared/askida.ts";
 import { useLive } from "../api.ts";
+import { CheckIcon, Rail } from "../art.tsx";
 import { createWallet, findWallet, invoke, savedAddress } from "../wallet.ts";
 
 interface Ticket { id: string; secret: string; shop: string; dish: Dish }
@@ -66,9 +67,13 @@ function Join({ config, onDone }: { config: Config; onDone: () => void }) {
   }
 
   return (
-    <>
-      <h1>Biri senin için askıya bir öğün bıraktı.</h1>
-      <p className="lead">Davet kodunu bir kez gir. Sonra her gün, seçtiğin dükkândan seçtiğin öğünü al.</p>
+    <section className="hero"><div className="wrap split">
+      <div>
+        <h1>Biri senin için askıya bir öğün bıraktı.</h1>
+        <p className="lead">Davet kodunu bir kez gir. Sonra her gün, seçtiğin dükkândan seçtiğin öğünü al.</p>
+        <Rail count={4} />
+      </div>
+      <div className="card">
       <form onSubmit={submit}>
         <label htmlFor="code">Davet kodu</label>
         <input id="code" className="code" value={code} onChange={(e) => setCode(e.target.value)}
@@ -79,7 +84,8 @@ function Join({ config, onDone }: { config: Config; onDone: () => void }) {
       <p>Şifre yok. Telefonun parmak izi, Face ID veya ekran kilidini birkaç kez sorar.</p>
       <p><button className="link" disabled={busy} onClick={comeBack}>Daha önce kayıt oldum</button></p>
       <p className="quiet">Adını ya da telefonunu sormuyoruz. Kodu sana derneğin veya kulübün verir.</p>
-    </>
+      </div>
+    </div></section>
   );
 }
 
@@ -120,6 +126,7 @@ function Shops({ config, rates, onTicket }: Props & { onTicket: (t: Ticket) => v
 
   return (
     <>
+      <section className="hero"><div className="wrap">
       <div className="cities" role="group" aria-label="Şehir">
         {(Object.keys(CITIES) as City[]).map((c) => (
           <button key={c} aria-pressed={c === city} disabled={busy}
@@ -136,8 +143,10 @@ function Shops({ config, rates, onTicket }: Props & { onTicket: (t: Ticket) => v
       {live.data && !live.data.canEat && (
         <p className="notice">Bugünkü öğününü aldın. Yarın yine bekleriz.</p>
       )}
+      </div></section>
+      <div className="wrap body two lift">
       {shops.map((shop) => (
-        <section className="slip" key={shop.key} aria-labelledby={shop.key}>
+        <section className="card shop" key={shop.key} aria-labelledby={shop.key}>
           <h2 id={shop.key}>{shop.name}</h2>
           {shop.menu.map((dish) => {
             const cost = toUnits(dish.price, perUsd);
@@ -146,18 +155,19 @@ function Shops({ config, rates, onTicket }: Props & { onTicket: (t: Ticket) => v
             return (
               <button key={dish.name} className="dish" aria-pressed={chosen} disabled={!ok || busy}
                 onClick={() => setChoice({ shop, dish })}>
-                <span>{dish.name}</span><span className="price">{money(dish.price, city)}</span>
+                <span>{dish.name}</span>{chosen && <CheckIcon />}<span className="price">{money(dish.price, city)}</span>
               </button>
             );
           })}
         </section>
       ))}
-      {error && <p className="error" role="alert">{error}</p>}
+      </div>
+      {error && <div className="wrap"><p className="error" role="alert">{error}</p></div>}
       {choice && (
-        <div className="bar">
+        <div className="bar"><div className="wrap">
           <p><strong>{choice.dish.name}</strong><br />{choice.shop.name}</p>
           <button className="primary" onClick={take} disabled={busy}>{busy ? "Ayrılıyor…" : "Askıdan al"}</button>
-        </div>
+        </div></div>
       )}
     </>
   );
@@ -178,41 +188,43 @@ function TicketView({ config, ticket, onClose }: { config: Config; ticket: Ticke
 
   if (voucher?.status === "Redeemed")
     return (
-      <>
+      <section className="hero"><div className="wrap center">
         <h1>Afiyet olsun!</h1>
         <p className="lead">{shop.name} parasını aldı. Yarın yeni bir öğün seçebilirsin.</p>
         <button className="primary" onClick={onClose}>Dükkânlara dön</button>
-      </>
+      </div></section>
     );
 
   const left = voucher && Math.max(0, Number(voucher.expires_at) - Math.floor(now / 1000));
   if (voucher && (voucher.status === "Released" || left === 0))
     return (
-      <>
+      <section className="hero"><div className="wrap center">
         <h1>Bu kodun süresi doldu.</h1>
         <p className="lead">Öğünün parası askıya dönüyor, hakkın duruyor. Yeniden seçebilirsin.</p>
         <button className="primary" onClick={onClose}>Yeniden seç</button>
-      </>
+      </div></section>
     );
 
   return (
-    <>
+    <section className="hero"><div className="wrap center">
       <h1>Bu kodu kasada göster.</h1>
-      <section className="slip ticket">
+      <div className="card ticket">
         <h2>{shop.name}</h2>
         <div className="qr" role="img" aria-label="Kasada okutulacak QR kodu" dangerouslySetInnerHTML={{ __html: qr }} />
+        <div className="stub">
         <p className="dish-line"><span>{ticket.dish.name}</span><span className="price">{money(ticket.dish.price, shop.city)}</span></p>
         <p className="timer">
           {left !== null
             ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} içinde kullan`
             : failed ? "Süre şu an okunamıyor, kod yine de geçerli." : "Süre okunuyor…"}
         </p>
-      </section>
+        </div>
+      </div>
       <details>
         <summary>Kamera okumuyor mu?</summary>
         <p>Bu metni kasadaki kutuya yapıştır:</p>
         <code>{qrText(ticket.id, ticket.secret)}</code>
       </details>
-    </>
+    </div></section>
   );
 }

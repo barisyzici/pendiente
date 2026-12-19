@@ -3,6 +3,7 @@ import QrScanner from "qr-scanner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CITIES, friendlyError, money, read, reads, arg, toLocal, type Config, type Rates, type Shop, type Withdrawal } from "../../shared/askida.ts";
 import { get, post, useLive } from "../api.ts";
+import { CheckIcon, ScanIcon } from "../art.tsx";
 
 const SHOP = "askida.kasa";
 
@@ -46,15 +47,27 @@ export function Kasa({ config, rates }: { config: Config; rates: Rates }) {
 
   return (
     <>
+      <section className="hero"><div className="wrap till">
+      <div className="pick">
       <label htmlFor="shop">Dükkân (demo)</label>
       <select id="shop" value={shop.key} disabled={busy} onChange={(e) => pick(e.target.value)}>
         {config.shops.map((s) => <option key={s.key} value={s.key}>{s.name}, {CITIES[s.city].label}</option>)}
       </select>
+      </div>
+      <div className="today">
+        <p>Bugünkü toplam</p>
+        <p className="big">{today.data !== null ? local(today.data) : today.failed ? "Şu an okunamıyor" : "…"}</p>
+      </div>
+      </div></section>
+
+      <div className="wrap body two lift">
+      <section className="card pay">
+      <h2>Ödeme al</h2>
 
       <div aria-live="polite">
         {paid && (
           <div className="paid">
-            <p className="big">{local(paid.amount)} alındı</p>
+            <p className="big"><CheckIcon />{local(paid.amount)} alındı</p>
             <a href={`https://stellar.expert/explorer/testnet/tx/${paid.hash}`} target="_blank" rel="noreferrer">İşlemi zincirde gör</a>
           </div>
         )}
@@ -64,9 +77,9 @@ export function Kasa({ config, rates }: { config: Config; rates: Rates }) {
 
       {scanning
         ? <Camera onText={redeem} onFail={(m) => { setScanning(false); setError(m); }} onCancel={() => setScanning(false)} />
-        : <button className="primary" disabled={busy} onClick={() => { setPaid(null); setError(""); setScanning(true); }}>QR okut</button>}
+        : <button className="primary" disabled={busy} onClick={() => { setPaid(null); setError(""); setScanning(true); }}><ScanIcon />QR okut</button>}
 
-      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void redeem(text); }}>
+      <form className="or" onSubmit={(e: FormEvent) => { e.preventDefault(); void redeem(text); }}>
         <label htmlFor="qr">Kamera yoksa kodu yapıştır</label>
         <div className="row">
           <input id="qr" value={text} onChange={(e) => setText(e.target.value)} placeholder="askida:…" autoComplete="off" spellCheck={false} />
@@ -74,12 +87,10 @@ export function Kasa({ config, rates }: { config: Config; rates: Rates }) {
         </div>
       </form>
 
-      <section className="slip">
-        <h2>Bugünkü toplam</h2>
-        <p className="big">{today.data !== null ? local(today.data) : today.failed ? "Şu an okunamıyor" : "…"}</p>
       </section>
 
       <Bank key={shop.key} config={config} shop={shop} local={local} lastSale={paid?.hash} />
+      </div>
     </>
   );
 }
@@ -108,7 +119,7 @@ function Bank({ config, shop, local, lastSale }: { config: Config; shop: Shop; l
   }
 
   return (
-    <section className="slip">
+    <section className="card">
       <h2>Kasadaki para</h2>
       <p className="big">{till.data !== null ? local(till.data) : till.failed ? "Şu an okunamıyor" : "…"}</p>
       {hasBank ? (

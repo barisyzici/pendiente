@@ -14,7 +14,7 @@
     "invite": "node scripts/invite.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/figtree": "^5.3.1",
     "@hono/node-server": "^2.1.13",
     "@stellar/stellar-sdk": "^16.4.1",
     "hono": "^5.0.3",
