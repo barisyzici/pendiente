@@ -20,7 +20,7 @@ const [beneficiary] = await Promise.all([
 await call(buyer, "register", { beneficiary, code: code.toString("hex") });
 const id = (await call(buyer, "reserve",
   { beneficiary, merchant: shop.address, amount: 10_000_000n, secret_hash: sha(secret) })).replaceAll('"', "");
-const r = await fetch("http://localhost:8788/api/redeem", {
+const r = await fetch(`${process.env.APP_URL ?? "http://localhost:8788"}/api/redeem`, {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ shop: shop.key, qr: `askida:${id}:${secret.toString("hex")}` }),

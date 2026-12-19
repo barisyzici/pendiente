@@ -1,0 +1,18 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: askida-pendiente
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/config
+    envVars:
+      - key: DEPLOYMENT
+        value: usdc
+      # Testnet anahtarları. Render kurulumda sorar; değerler repoya yazılmaz.
+      - key: SPONSOR_SECRET
+        sync: false
+      - key: BANK_SECRET
+        sync: false
+      - key: SHOP_SECRETS
+        sync: false

@@ -118,6 +118,10 @@ npm run dev
 
 To try it on one computer, leave a meal, register under **Askıdan al** with the code and choose a dish. Then copy the text under "Kamera okumuyor mu?" into **Kasa**, with the same shop selected.
 
+### Put it online
+
+The [Dockerfile](Dockerfile) packs the app and the anchor into one container, and only the app is reachable from outside. [render.yaml](render.yaml) describes the service for [Render](https://render.com): create a Blueprint from the repository and paste `SPONSOR_SECRET`, `BANK_SECRET` and `SHOP_SECRETS` from your `.env` when asked. The anchor's transfer history is kept inside the container and resets when it restarts; everything else lives on chain.
+
 ## Project layout
 
 ```
@@ -126,6 +130,7 @@ shared/            contract calls and money maths used by both browser and serve
 server/            fee sponsor, rates, live feed, demo till, bank transfer
 src/               React app: Give, Take, Kasa (till)
 scripts/           deploy, invite codes, testnet checks
+deploy/            starts the app and the anchor together when hosted
 ```
 
 ## How it differs from similar projects

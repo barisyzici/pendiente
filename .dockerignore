@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+.anchor
+.claude
+CLAUDE.md
+node_modules
+dist
+target
+test_snapshots
+contracts
+docs
+*.log
