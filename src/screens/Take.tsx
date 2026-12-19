@@ -2,7 +2,7 @@
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  CITIES, arg, checkInvite, friendlyError, isMember, money, normalizeCode, qrText, reads, toHex, toUnits,
+  CITIES, arg, averageMeal, checkInvite, friendlyError, isMember, money, normalizeCode, qrText, reads, toHex, toUnits,
   type City, type Config, type Dish, type Rates, type Shop,
 } from "../../shared/askida.ts";
 import { useLive } from "../api.ts";
@@ -98,9 +98,7 @@ function Shops({ config, rates, onTicket }: Props & { onTicket: (t: Ticket) => v
     return { pool: inCity + general, cap, canEat };
   }, [config.contract, city], 15_000);
 
-  const prices = shops.flatMap((s) => s.menu.map((d) => d.price));
-  const average = prices.reduce((a, b) => a + b, 0) / prices.length;
-  const meals = live.data && Number(live.data.pool / toUnits(average, perUsd));
+  const meals = live.data && Number(live.data.pool / averageMeal(config, rates, city));
 
   async function take() {
     if (!choice) return;

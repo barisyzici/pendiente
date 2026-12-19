@@ -11,5 +11,6 @@ const shopSecrets = Object.fromEntries(
   await Promise.all(shops.map(async (s) => [s.key, await secret(s.key)])));
 writeFileSync(".env",
   `DEPLOYMENT=${name}\nAPI_PORT=8788\nSPONSOR_SECRET=${await secret("askida-sponsor")}\n` +
+  `BANK_SECRET=${await secret("askida-donor")}\n` +
   `SHOP_SECRETS=${JSON.stringify(shopSecrets)}\n`);
 console.log(`.env yazıldı (${name})`);

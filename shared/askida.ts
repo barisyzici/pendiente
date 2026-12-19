@@ -25,6 +25,11 @@ export interface Rates {
 }
 export interface Config { contract: string; token: "usdc" | "xlm"; shops: Shop[] }
 
+/** Zincirdeki bir olay. city = null: "en çok nerede gerekiyorsa". */
+export interface FeedItem {
+  id: string; kind: "donated" | "eaten"; city: City | null; amount: string; at: string; tx: string;
+}
+
 export type VoucherStatus = "Open" | "Redeemed" | "Released";
 export interface Voucher { amount: bigint; expires_at: bigint; merchant: string; status: VoucherStatus }
 
@@ -50,7 +55,7 @@ export async function simulate(contract: string, fn: string, ...args: xdr.ScVal[
   return { result: sim.result!, ledger: sim.latestLedger };
 }
 
-async function read<T>(contract: string, fn: string, ...args: xdr.ScVal[]): Promise<T> {
+export async function read<T>(contract: string, fn: string, ...args: xdr.ScVal[]): Promise<T> {
   return scValToNative((await simulate(contract, fn, ...args)).result.retval) as T;
 }
 
@@ -122,6 +127,15 @@ export function parseQr(text: string): { id: bigint; secret: Uint8Array } | null
 
 export const toUnits = (local: number, perUsd: number) => BigInt(Math.round((local / perUsd) * 1e7));
 export const toLocal = (units: bigint, perUsd: number) => (Number(units) / 1e7) * perUsd;
+
+/** Bir öğünün ortalama bedeli: şehrin menülerinin ortalaması; şehir yoksa iki şehrin ortalaması. */
+export function averageMeal(config: Config, rates: Rates, city: City | null): bigint {
+  const usd = config.shops
+    .filter((s) => !city || s.city === city)
+    .flatMap((s) => s.menu.map((d) => d.price / rates.perUsd[CITIES[s.city].currency]));
+  return BigInt(Math.round((usd.reduce((a, b) => a + b, 0) / usd.length) * 1e7));
+}
+
 export function money(amount: number, city: City) {
   const { currency, locale } = CITIES[city];
   const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(amount));

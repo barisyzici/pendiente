@@ -2,16 +2,19 @@
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Address, Keypair, xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
 import { Hono } from "hono";
-import { WALLET_WASM_HASH, arg, callFunction, friendlyError, parseQr, send } from "../shared/askida.ts";
+import { WALLET_WASM_HASH, arg, callFunction, friendlyError, parseQr, read, send } from "../shared/askida.ts";
 import type { Config } from "../shared/askida.ts";
+import { createFeed } from "./feed.ts";
 import { MENUS } from "./menus.ts";
 import { getRates } from "./rates.ts";
 
 const token = process.env.DEPLOYMENT === "xlm" ? "xlm" : "usdc";
 const deployment = JSON.parse(readFileSync(`deployments/testnet-${token}.json`, "utf8"));
 const sponsor = Keypair.fromSecret(process.env.SPONSOR_SECRET!);
+// Bağışçının peso veya TL ödemesini taklit eden hesap: karşılığı olan USDC'yi cüzdana koyar.
+const bank = Keypair.fromSecret(process.env.BANK_SECRET!);
 const shopKeys: Record<string, string> = JSON.parse(process.env.SHOP_SECRETS!);
 
 const config: Config = {
@@ -20,8 +23,8 @@ const config: Config = {
   shops: deployment.shops.map((s: Config["shops"][number]) => ({ ...s, menu: MENUS[s.key] ?? [] })),
 };
 
-// Ücreti yalnızca bu işlemler için öderiz: kendi kontratımızdaki iki çağrı ve passkey cüzdanı açmak.
-const SPONSORED = new Set(["register", "reserve"]);
+// Ücreti yalnızca bu işlemler için öderiz: kendi kontratımızdaki üç çağrı ve passkey cüzdanı açmak.
+const SPONSORED = new Set(["register", "reserve", "donate"]);
 
 function isSponsored(func: xdr.HostFunction): boolean {
   switch (func.switch().name) {
@@ -40,6 +43,9 @@ function isSponsored(func: xdr.HostFunction): boolean {
   }
 }
 
+const feed = createFeed(config.contract);
+const MAX_PAYMENT = 150_000_000n; // 15 USDC
+
 const app = new Hono();
 app.onError((e, c) => {
   console.error(e.message);
@@ -48,6 +54,24 @@ app.onError((e, c) => {
 
 app.get("/api/config", (c) => c.json(config));
 app.get("/api/rates", async (c) => c.json(await getRates()));
+
+app.get("/api/feed", async (c) => c.json(await feed()));
+
+/** SİMÜLASYON: banka ödemesi yapılmış sayılır. Cüzdanda eksik olan kadar test parası gönderir. */
+app.post("/api/simulate-payment", async (c) => {
+  const body = await c.req.json<{ address: string; amount: string }>();
+  if (!StrKey.isValidContract(body.address) || !/^\d{1,12}$/.test(body.amount)) throw new Error("Geçersiz istek.");
+  const amount = BigInt(body.amount);
+  if (amount <= 0n || amount > MAX_PAYMENT) throw new Error("Demo için tutar çok yüksek.");
+  const balance = (who: string) => read<bigint>(deployment.token, "balance", arg.address(who));
+  const [has, left] = await Promise.all([balance(body.address), balance(bank.publicKey())]);
+  const missing = amount - has;
+  if (missing <= 0n) return c.json({ hash: null });
+  if (missing > left) throw new Error("Demo hesabındaki test parası bitti. Daha az öğün seçmeyi dene.");
+  const func = callFunction(deployment.token, "transfer",
+    arg.address(bank.publicKey()), arg.address(body.address), arg.amount(missing));
+  return c.json({ hash: (await send(bank, func)).hash });
+});
 
 /** Kullanıcının tarayıcıda imzaladığı çağrıyı gönderir; ücreti sponsor hesap öder. */
 app.post("/api/submit", async (c) => {
