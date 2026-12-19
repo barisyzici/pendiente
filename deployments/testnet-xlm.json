@@ -1,0 +1,34 @@
+{
+  "network": "testnet",
+  "contract": "CBWFEJUJZDMCCOBGMVH6WYWCF3HDLODQY3JFRZV6ZRA5KRRNTPFFFDYZ",
+  "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "asset": "native",
+  "admin": "GC3DUJINOVOHC5G24W2X6KJ72HLP2I6EPFHQBPQKQVKK7UAX3VV2HV5V",
+  "partner": "GDDPVXHCEHNJQB7FAVYBHUZWVGKURILZQIMGTBADXPPZU3OPGMR34HF3",
+  "shops": [
+    {
+      "key": "askida-firin",
+      "name": "Moda Fırını",
+      "city": "istanbul",
+      "address": "GDK4OLOEJVWZ7PE3C5GKLPSSPZ2DDMARPHE7S4HOWWYVMGAI4MVGDFBB"
+    },
+    {
+      "key": "askida-lokanta",
+      "name": "Kadıköy Lokantası",
+      "city": "istanbul",
+      "address": "GDZEHY7SMOX5KBIGPLFQPVEVF3L5JXKQNOWTVFYSQUOWW6HTKV5RFVTJ"
+    },
+    {
+      "key": "askida-cafe",
+      "name": "Café Ñuñoa",
+      "city": "santiago",
+      "address": "GAQ6LQEGE7YLRNFIILFHUA2H5FWC2WZBMFNSQKPWR7TNPCLOBCGJ55AC"
+    },
+    {
+      "key": "askida-picada",
+      "name": "La Picada",
+      "city": "santiago",
+      "address": "GCXCELWDSBXHSFYXGHL42BWGQNBEB32HZ2N3V57U3U2PZDLWSSKNDYW2"
+    }
+  ]
+}
