@@ -10,6 +10,8 @@ Askıda joins two traditions that grew up on opposite sides of the planet: Türk
 
 Built for the *Build Your Bridge* hackathon, Payments & Remittances. Everything runs on **Stellar testnet**; no real money moves.
 
+**[▶ Watch the demo video](https://www.youtube.com/watch?v=hfV_b0YLw-U)** (under two minutes, with subtitles)
+
 [![Tests](https://github.com/barisyzici/pendiente/actions/workflows/test.yml/badge.svg)](https://github.com/barisyzici/pendiente/actions/workflows/test.yml)
 
 ## Try it in three minutes
