@@ -73,5 +73,7 @@ function ago(at: string) {
   const relative = new Intl.RelativeTimeFormat(currentLang(), { numeric: "auto", style: "short" });
   const minutes = Math.round((Date.parse(at) - Date.now()) / 60_000);
   if (minutes > -1) return t("az önce");
-  return minutes > -60 ? relative.format(minutes, "minute") : relative.format(Math.round(minutes / 60), "hour");
+  if (minutes > -60) return relative.format(minutes, "minute");
+  const hours = Math.round(minutes / 60);
+  return hours > -24 ? relative.format(hours, "hour") : relative.format(Math.round(hours / 24), "day");
 }

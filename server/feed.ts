@@ -3,7 +3,7 @@ import { rpc, scValToNative } from "@stellar/stellar-sdk";
 import { RPC_URL, type City, type FeedItem } from "../shared/askida.ts";
 
 const server = new rpc.Server(RPC_URL);
-const DAY_LEDGERS = 17_280;
+const WEEK_LEDGERS = 7 * 17_280;
 const KINDS: Record<string, FeedItem["kind"]> = { donated: "donated", meal_eaten: "eaten" };
 
 export function createFeed(contract: string) {
@@ -14,12 +14,17 @@ export function createFeed(contract: string) {
   let reading: Promise<void> | null = null;
 
   async function readNew() {
-    // İlk okumada son bir gün, sonra yalnızca yeniler. RPC uzun aralığı sayfa sayfa tarar.
-    for (let page = 0; page < 10; page++) {
+    // İlk okumada son bir hafta (RPC daha azını saklıyorsa o kadarı), sonra yalnızca yeniler.
+    // RPC uzun aralığı sayfa sayfa tarar.
+    let startLedger = 0;
+    if (!cursor) {
+      const { latestLedger, oldestLedger } = await server.getHealth();
+      startLedger = Math.max(oldestLedger + 100, latestLedger - WEEK_LEDGERS);
+    }
+    for (let page = 0; page < 30; page++) {
       const r = cursor
         ? await server.getEvents({ cursor, filters, limit: 100 })
-        : await server.getEvents({
-            startLedger: (await server.getLatestLedger()).sequence - DAY_LEDGERS, filters, limit: 100 });
+        : await server.getEvents({ startLedger, filters, limit: 100 });
       for (const e of r.events) {
         const [name, city] = e.topic.map((t) => scValToNative(t)) as [string, City | null];
         const kind = KINDS[name];
